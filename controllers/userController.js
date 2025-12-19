@@ -20,7 +20,7 @@ exports.loginemployee = (req, res, next) => {
     }
 
     // Step 1: Fetch Employee Details
-    db.query("SELECT * FROM parivartan_employee_table WHERE emp_email = ?", [email], async (err, results) => {
+    db.query("SELECT * FROM dummy_employee_table WHERE emp_email = ?", [email], async (err, results) => {
         if (err) {
             return next(errorhandling(500, `Database Query Failed: ${err}`));
         }
@@ -38,11 +38,11 @@ exports.loginemployee = (req, res, next) => {
 
         // Step 2: Check if an active session exists
         db.query(
-            "SELECT * FROM employee_daily_login_table WHERE emp_id = ? ORDER BY emp_login_datetime DESC LIMIT 1",
+            "SELECT * FROM dummy_employee_daily_login_table WHERE emp_id = ? ORDER BY emp_login_datetime DESC LIMIT 1",
             [employee.id],
             (err, sessionResults) => {
                 if (err) {
-                    return next(errorhandling(500, "Database Query Failed for active session check."));
+                    return next(errorhandling(500, `Database Query Failed for active session check: ${err}`));
                 }
 
                 const lastSession = sessionResults[0]; // Get the last login session
@@ -79,7 +79,7 @@ exports.loginemployee = (req, res, next) => {
                 );
 
                 db.query(
-                    "INSERT INTO employee_daily_login_table (emp_id, emp_login_email, emp_login_password, emp_login_datetime, jwt_token) VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO dummy_employee_daily_login_table (emp_id, emp_login_email, emp_login_password, emp_login_datetime, jwt_token) VALUES (?, ?, ?, ?, ?)",
                     [employee.id, email, employee.emp_password, loginDatetime, token],
                     (err, insertResult) => {
                         if (err) {
@@ -120,7 +120,7 @@ exports.logoutemployee  = (req , res , next) => {
     }
 
     db.query(
-        "UPDATE employee_daily_login_table SET emp_logout_datetime = ? where emp_id = ? AND emp_logout_datetime IS NULL",
+        "UPDATE dummy_employee_daily_login_table SET emp_logout_datetime = ? where emp_id = ? AND emp_logout_datetime IS NULL",
         [logoutDataTime  , employeeId],
         (err  , result) => {
             if(err){
@@ -144,9 +144,45 @@ exports.getEmployeeById = (req, res , next) => {
         }
         res.status(200).json(result[0])
     })
-}
+}// Change Password
+exports.changePassword = async (req, res, next) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        const employeeId = req.user.id;
 
+        if (!currentPassword || !newPassword) {
+            return next(errorhandling(400, "Current and new passwords are required."));
+        }
 
+        db.query("SELECT emp_password FROM dummy_employee_table WHERE id = ?", [employeeId], async (err, result) => {
+            if (err) {
+                return next(errorhandling(500, "Database query failed."));
+            }
 
+            if (result.length === 0) {
+                return next(errorhandling(404, "Employee not found."));
+            }
 
+            const employee = result[0];
+            
+            // Note: Employee passwords are currently plain text
+            if (currentPassword !== employee.emp_password) {
+                return next(errorhandling(400, "Incorrect current password."));
+            }
 
+            db.query("UPDATE dummy_employee_table SET emp_password = ? WHERE id = ?", [newPassword, employeeId], (err, updateResult) => {
+                if (err) {
+                    return next(errorhandling(500, "Failed to update password."));
+                }
+
+                res.status(200).json({
+                    success: true,
+                    message: "Password updated successfully."
+                });
+            });
+        });
+
+    } catch (error) {
+        next(errorhandling(500, `Server Error: ${error.message}`));
+    }
+};

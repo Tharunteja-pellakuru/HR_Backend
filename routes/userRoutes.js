@@ -8,5 +8,6 @@ router.get("/employees" , usercontroller.getAllemployees)
 router.post("/employee_login" , usercontroller.loginemployee);
 router.post("/employee_logout" ,authMiddleWare ,  usercontroller.logoutemployee);
 router.get("/getemployee/:id" , authMiddleWare , usercontroller.getEmployeeById);
+router.post("/change-password", authMiddleWare, usercontroller.changePassword);
 
 module.exports = router 

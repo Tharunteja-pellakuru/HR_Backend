@@ -26,8 +26,7 @@ const app = express();
 
 //  Middleware
 app.use(express.json()); 
-// app.use(cors({ origin: "http://localhost:3000", credentials: true })); // Allow Frontend to Access API
-app.use(cors());
+app.use(cors({ origin: "http://localhost:3000", credentials: true })); // Allow Frontend to Access API
 app.use(cookieParser()); 
 //  Global Error Handling Middleware
 app.use(middlewareErrorhandling);
@@ -39,5 +38,5 @@ app.use("/api/admin", adminRoutes);
 
 
 //  Start Server
-const PORT = process.env.PORT || 3003;
+const PORT = 3003;
 app.listen(PORT, () => console.log(`🚀 Server running on port ${PORT}`));

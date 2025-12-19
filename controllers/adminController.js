@@ -63,14 +63,14 @@ exports.loginAdmin = (req, res, next) => {
         }
 
         if (result.length === 0) {
-            return next(errorhandling(400, "Invalid email or password"));
+            return next(errorhandling(400, "Email not found."));
         }
 
         const admin = result[0];
         const isMatch = await bcrypt.compare(password, admin.password);
 
         if (!isMatch) {
-            return next(errorhandling(400, "Invalid email or password"));
+            return next(errorhandling(400, "Incorrect password."));
         }
 
         const token = jwt.sign(
@@ -105,4 +105,48 @@ exports.logoutAdmin = (req, res, next) => {
         secure: process.env.NODE_ENV === "production"
     });
     res.status(200).json({ success: true, message: "Logged out successfully" });
+};
+
+exports.changePassword = async (req, res, next) => {
+    try {
+        const { currentPassword, newPassword } = req.body;
+        const adminId = req.user.id;
+
+        if (!currentPassword || !newPassword) {
+            return next(errorhandling(400, "Current and new passwords are required."));
+        }
+
+        db.query("SELECT password FROM admin_users WHERE id = ?", [adminId], async (err, result) => {
+            if (err) {
+                return next(errorhandling(500, "Database query failed."));
+            }
+
+            if (result.length === 0) {
+                return next(errorhandling(404, "Admin not found."));
+            }
+
+            const admin = result[0];
+            const isMatch = await bcrypt.compare(currentPassword, admin.password);
+
+            if (!isMatch) {
+                return next(errorhandling(400, "Incorrect current password."));
+            }
+
+            const hashedNewPassword = await bcrypt.hash(newPassword, 10);
+
+            db.query("UPDATE admin_users SET password = ? WHERE id = ?", [hashedNewPassword, adminId], (err, updateResult) => {
+                if (err) {
+                    return next(errorhandling(500, "Failed to update password."));
+                }
+
+                res.status(200).json({
+                    success: true,
+                    message: "Password updated successfully."
+                });
+            });
+        });
+
+    } catch (error) {
+        next(errorhandling(500, `Server Error: ${error.message}`));
+    }
 };
